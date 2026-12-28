@@ -182,6 +182,10 @@ func (c *client) GroupName(ctx context.Context, group types.JID) (string, error)
 }
 
 func (c *client) Contacts(ctx context.Context) (map[types.JID]types.ContactInfo, error) {
+	// An unpaired device has no contact store.
+	if c.cli.Store.ID == nil || c.cli.Store.Contacts == nil {
+		return nil, nil
+	}
 	return c.cli.Store.Contacts.GetAllContacts(ctx)
 }
 

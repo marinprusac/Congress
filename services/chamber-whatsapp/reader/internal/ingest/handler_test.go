@@ -258,3 +258,9 @@ func TestPhoneLivenessOnlyFromOwnActivity(t *testing.T) {
 		t.Fatalf("%+v", s)
 	}
 }
+
+func TestSyncContactsWithNoStoreIsANoop(t *testing.T) {
+	h, _, src := setup(t)
+	src.contacts = nil
+	h.SyncContacts(ctx) // an unpaired reader returns no contacts; must not panic
+}
