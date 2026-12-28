@@ -11,7 +11,8 @@ import { listVisits } from "./visits.js";
 import { writeRow } from "./settings.js";
 import type { TraccarPosition } from "./traccar.js";
 
-const T0 = Date.parse("2026-09-01T08:00:00.000Z");
+// Relative to now: place reprocessing only looks back 90 days.
+const T0 = Date.now() - 3 * 24 * 60 * 60_000;
 let nextId = 1;
 const fix = (latitude: number, minute: number): TraccarPosition => ({
   id: nextId++,
