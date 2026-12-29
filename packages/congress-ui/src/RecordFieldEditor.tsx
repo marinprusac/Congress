@@ -30,6 +30,8 @@ interface RecordFieldEditorProps {
   autoFocus?: boolean;
   // Runs on Enter first; return true to consume it (e.g. send a message).
   onSubmitKey?: () => boolean;
+  // ArrowUp in an empty editor; return true to consume it (e.g. recall the last message).
+  onArrowUpEmpty?: () => boolean;
 }
 
 // The shared multi-line editing/viewing surface: full Markdown (headers,
@@ -51,6 +53,7 @@ export function RecordFieldEditor({
   minRows,
   autoFocus,
   onSubmitKey,
+  onArrowUpEmpty,
 }: RecordFieldEditorProps) {
   const { containerRef, picker } = useRecordEditorCore({
     value,
@@ -62,6 +65,7 @@ export function RecordFieldEditor({
     onNavigate,
     onCreate,
     onSubmitKey,
+    onArrowUpEmpty,
     autoFocus,
   });
 

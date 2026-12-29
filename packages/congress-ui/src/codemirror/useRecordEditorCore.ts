@@ -31,6 +31,8 @@ export interface UseRecordEditorCoreOptions {
   onEnter?: () => void;
   // Multiline only: runs on Enter first; return true to consume it (send).
   onSubmitKey?: () => boolean;
+  // Multiline only: ArrowUp in an empty editor; return true to consume it.
+  onArrowUpEmpty?: () => boolean;
   autoFocus?: boolean;
 }
 
@@ -51,7 +53,7 @@ export function useRecordEditorCore(options: UseRecordEditorCoreOptions): {
   containerRef: (el: HTMLDivElement | null) => void;
   picker: RecordPickerState;
 } {
-  const { value, onChange, readOnly = false, placeholder, mode, renderIcon, onNavigate, onCreate, onEnter, onSubmitKey, autoFocus } = options;
+  const { value, onChange, readOnly = false, placeholder, mode, renderIcon, onNavigate, onCreate, onEnter, onSubmitKey, onArrowUpEmpty, autoFocus } = options;
 
   const containerElRef = useRef<HTMLDivElement | null>(null);
   const viewRef = useRef<EditorView | null>(null);
@@ -71,6 +73,8 @@ export function useRecordEditorCore(options: UseRecordEditorCoreOptions): {
   onEnterRef.current = onEnter;
   const onSubmitKeyRef = useRef(onSubmitKey);
   onSubmitKeyRef.current = onSubmitKey;
+  const onArrowUpEmptyRef = useRef(onArrowUpEmpty);
+  onArrowUpEmptyRef.current = onArrowUpEmpty;
   const valueRef = useRef(value);
   valueRef.current = value;
 
@@ -262,7 +266,13 @@ export function useRecordEditorCore(options: UseRecordEditorCoreOptions): {
         EditorView.editable.of(!readOnly),
       ];
       if (mode === "inline") extensions.push(...createSingleLineExtension(() => onEnterRef.current?.()));
-      else extensions.push(keymap.of([{ key: "Enter", run: () => onSubmitKeyRef.current?.() ?? false }]));
+      else
+        extensions.push(
+          keymap.of([
+            { key: "Enter", run: () => onSubmitKeyRef.current?.() ?? false },
+            { key: "ArrowUp", run: (view) => view.state.doc.length === 0 && (onArrowUpEmptyRef.current?.() ?? false) },
+          ]),
+        );
       // defaultKeymap/historyKeymap last, so the record picker (Prec.highest)
       // and single-line Enter binding both take priority over their defaults
       // at the same precedence level.
@@ -312,7 +322,11 @@ export function useRecordEditorCore(options: UseRecordEditorCoreOptions): {
     const view = viewRef.current;
     if (!view) return;
     if (view.state.doc.toString() !== value) {
-      view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: value } });
+      view.dispatch({
+        changes: { from: 0, to: view.state.doc.length, insert: value },
+        // Filling an empty editor from outside (e.g. recalling a message) puts the cursor at the end.
+        ...(view.state.doc.length === 0 ? { selection: { anchor: value.length } } : {}),
+      });
     }
   }, [value]);
 

@@ -207,7 +207,11 @@ function Conversation({ threadId }: { threadId: number }) {
     },
   });
 
-  const stop = useMutation({ mutationFn: () => cancelAiRun(pendingRunId ?? (live.phase === "running" ? live.run.runId : "")) });
+  const stopRunId = pendingRunId ?? (live.phase === "running" ? live.run.runId : null);
+  const stop = useMutation({
+    mutationFn: () => cancelAiRun(stopRunId ?? ""),
+    onError: (err) => showToast(err instanceof Error ? err.message : "Couldn't stop the reply", "error"),
+  });
   const retry = useMutation({
     mutationFn: () => retryAiThread(threadId),
     onSuccess: ({ runId }) => setPending(runId),
@@ -281,7 +285,7 @@ function Conversation({ threadId }: { threadId: number }) {
       <Composer
         draftKey={String(threadId)}
         running={running || send.isPending}
-        onStop={() => stop.mutate()}
+        onStop={stopRunId ? () => stop.mutate() : undefined}
         stopping={stop.isPending}
         onSend={async (text) => {
           try {

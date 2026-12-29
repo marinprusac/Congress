@@ -1,4 +1,4 @@
-import { memo, useState } from "react";
+import { memo, useEffect, useRef, useState } from "react";
 import type { AiMessage } from "@congress/shared-types";
 import { ChatMarkdown, StackLink, showToast } from "@congress/congress-ui";
 import { StoredActivity } from "./RunActivity";
@@ -8,11 +8,33 @@ import { timeLabel } from "./chatFormat";
 
 export { useChatNavigation };
 
-function copy(text: string) {
+function copy(text: string, onDone?: () => void) {
   void navigator.clipboard
     ?.writeText(text)
-    .then(() => showToast("Copied"))
+    .then(() => (onDone ? onDone() : showToast("Copied")))
     .catch(() => showToast("Couldn't copy", "error"));
+}
+
+function CopyReply({ text }: { text: string }) {
+  const [done, setDone] = useState(false);
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  useEffect(() => () => clearTimeout(timer.current), []);
+  return (
+    <button
+      type="button"
+      className="chat-meta-action"
+      aria-label={done ? "Copied" : "Copy reply as Markdown"}
+      onClick={() =>
+        copy(text, () => {
+          setDone(true);
+          clearTimeout(timer.current);
+          timer.current = setTimeout(() => setDone(false), 1500);
+        })
+      }
+    >
+      {done ? "Copied" : "Copy"}
+    </button>
+  );
 }
 
 interface MessageItemProps {
@@ -107,9 +129,7 @@ export const MessageItem = memo(function MessageItem({ message, stamp, onRetry, 
       <ChatMarkdown text={message.text} className="chat-reply" {...nav} />
       <div className="chat-reply-meta">
         <Stamp message={message} show={stamp} />
-        <button type="button" className="chat-meta-action" onClick={() => copy(message.text)} aria-label="Copy reply">
-          Copy
-        </button>
+        <CopyReply text={message.text} />
       </div>
     </div>
   );

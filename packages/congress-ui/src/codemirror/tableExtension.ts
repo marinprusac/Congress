@@ -120,6 +120,29 @@ function readDom(wrap: HTMLElement): ParsedTable | null {
   return { header, align: st.align, rows: rowsOf("tbody tr"), hasDelimiter: st.hasDelimiter };
 }
 
+function scrollParent(el: HTMLElement): HTMLElement | null {
+  for (let n = el.parentElement; n; n = n.parentElement) {
+    const y = getComputedStyle(n).overflowY;
+    if ((y === "auto" || y === "scroll") && n.scrollHeight > n.clientHeight) return n;
+  }
+  return null;
+}
+
+// Runs `change`, then scrolls so `anchor` ends up where it was on screen: a cell
+// swapping between rendered and raw text, or the widget re-measuring, must not move the view.
+function keepInPlace(anchor: HTMLElement, change: () => void): void {
+  const before = anchor.getBoundingClientRect().top;
+  const parent = scrollParent(anchor);
+  change();
+  const fix = () => {
+    if (!anchor.isConnected || !parent) return;
+    const drift = anchor.getBoundingClientRect().top - before;
+    if (Math.abs(drift) > 1) parent.scrollTop += drift;
+  };
+  fix();
+  requestAnimationFrame(fix);
+}
+
 class TableWidget extends WidgetType {
   constructor(
     private readonly source: string,
@@ -129,6 +152,12 @@ class TableWidget extends WidgetType {
     private readonly to: number
   ) {
     super();
+  }
+
+  // Off-screen tables otherwise count as one text line until measured, and the
+  // correction when they scroll into view shifts the page.
+  get estimatedHeight(): number {
+    return (this.table.rows.length + 1) * 38 + 16;
   }
 
   eq(other: TableWidget): boolean {
@@ -172,7 +201,7 @@ class TableWidget extends WidgetType {
       if (!t || !st) return;
       const text = serializeTable(t);
       if (view.state.doc.sliceString(st.from, st.to) === text) return;
-      view.dispatch({ changes: { from: st.from, to: st.to, insert: text }, userEvent: "input" });
+      keepInPlace(wrap, () => view.dispatch({ changes: { from: st.from, to: st.to, insert: text }, userEvent: "input" }));
     };
 
     const mkCell = (raw: string, tag: "th" | "td", col: number) => {
@@ -185,7 +214,9 @@ class TableWidget extends WidgetType {
       c.contentEditable = "plaintext-only";
       c.spellcheck = false;
       c.addEventListener("focus", () => {
-        c.textContent = c.dataset.raw ?? "";
+        keepInPlace(wrap, () => {
+          c.textContent = c.dataset.raw ?? "";
+        });
         // Caret to the end for keyboard focus; a click then repositions it.
         const range = document.createRange();
         range.selectNodeContents(c);
@@ -198,7 +229,7 @@ class TableWidget extends WidgetType {
         c.dataset.raw = (c.textContent ?? "").replace(/\n/g, " ");
         commit();
       });
-      c.addEventListener("blur", () => this.show(c, c.dataset.raw ?? ""));
+      c.addEventListener("blur", () => keepInPlace(wrap, () => this.show(c, c.dataset.raw ?? "")));
       c.addEventListener("keydown", (e) => {
         if (e.key !== "Enter" && e.key !== "Tab") return;
         e.preventDefault();

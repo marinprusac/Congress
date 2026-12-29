@@ -75,7 +75,9 @@ export function retryAiThread(id: number): Promise<{ runId: string }> {
 }
 
 export async function cancelAiRun(runId: string): Promise<void> {
-  await fetch(`${API_BASE}/runs/${runId}/cancel`, { method: "POST" });
+  const res = await fetch(`${API_BASE}/runs/${runId}/cancel`, { method: "POST" });
+  // 404: it already finished, which is what Stop wanted anyway.
+  if (!res.ok && res.status !== 404) throw new Error("Couldn't stop the reply");
 }
 
 export function fetchAiRun(runId: string): Promise<AiRunDetail> {
